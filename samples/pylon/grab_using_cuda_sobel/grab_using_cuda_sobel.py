@@ -24,7 +24,9 @@ Python packages:
  - numpy
  - pypylon
  - cupy-cuda12x
+ - cupy-cuda12x[ctk]
  - cuda-bindings
+ - opencv-python - for displaying
 
 Without hardware, configure Basler Camera Emulation so a virtual device is
 visible to pylon.FirstFound (or CreateFirstDevice):
@@ -213,9 +215,6 @@ try:
         # The Sobel kernel below only supports Mono8 images, force it here.
         camera.PixelFormat.Value = "Mono8"
 
-        width = camera.Width.Value
-        height = camera.Height.Value
-
         # Use our own implementation of a buffer factory.
         factory = CudaPinnedBufferFactory()
         camera.SetBufferFactory(factory)
@@ -225,16 +224,9 @@ try:
         camera.MaxNumBuffer.Value = 5
 
         block = (16, 16)
-        grid = (
-            (width + block[0] - 1) // block[0],
-            (height + block[1] - 1) // block[1]
-        )
 
-        # The buffer that holds the Sobel-filtered image.
-        gpu_output = cp.empty(
-            (height, width),
-            dtype=cp.uint8
-        )
+        grid = (0, 0)
+        cached_size = (0, 0)
 
         # A dedicated stream for the Sobel kernel. Using an explicit stream
         # makes it clear which work must complete - and be synchronized -
@@ -261,12 +253,24 @@ try:
                         # zero-copy buffer.
                         gpu_pointer = gpu_pointer_from_grab_result(grab_result)
 
+                        width = grab_result.Width
+                        height = grab_result.Height
+
                         # Wrap the pointer in a GPU array matching the image shape.
                         gpu_input = cp.ndarray(
                             shape=(height, width),
                             dtype=cp.uint8,
                             memptr=gpu_pointer
                         )
+
+                        if (width, height) != cached_size:
+                            cached_size = (width, height)
+                            grid = (
+                                (width + block[0] - 1) // block[0],
+                                (height + block[1] - 1) // block[1]
+                            )
+                            # The buffer that holds the Sobel-filtered image.
+                            gpu_output = cp.empty((height, width), dtype=cp.uint8)
 
                         # Run the Sobel filter directly on the camera's zero-copy
                         # buffer (gpu_input).
