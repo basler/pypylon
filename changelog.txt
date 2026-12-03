@@ -1,3 +1,9 @@
+Version 26.11
+    - Date 2026-12-11
+    - Updated to pylon Software Suite 26.11.2 on all platforms, which includes
+      pylon C++ SDK 12.5.2 and pylon Data Processing C++ SDK 6.0.0.
+    - Fixed incorrect image size handling in the CUDA Sobel sample.
+
 Version 26.10
     - Date 2026-11-06
     - Updated to pylon Software Suite 26.10.1 on all platforms, which includes
